@@ -75,7 +75,7 @@ export default {
   },
   // Case columns never shown in the story panel (the rest are listed under the story).
   caseHiddenColumns: ['ID', 'Case name', 'Story', 'Search phrase', 'Match basis', 'Latitude', 'Longitude',
-    'Place', 'Period', 'Author', 'Main terms', 'Primary uses', 'Secondary uses', 'Tags', 'Source kinds'],
+    'Place', 'Period', 'Author', 'Main terms', 'Primary uses', 'Secondary uses', 'Tags', 'Source kinds', 'Unexpected', 'Source notes'],
 
   // Images live in /images, named after the type ID, e.g. images/T014.jpg
   images: {
