@@ -137,7 +137,7 @@ commercially.
 
 ## Printing the cards
 
-**https://i-blazevicius.github.io/atlas-of-warmth/print.html** lays every hearth card out for printing: picture, main type, names, a small locator map of the type's area, form, period and ID (no stories or related terms). The cards are packed into columns of nearly equal length on the smallest paper (A4 to A0) that holds them all, or on several A0 sheets if needed. Use the bar at the top to pick the style version, order, paper, card width and filters, then **Print / save as PDF**: text, borders and maps come out as vectors. The starting settings are in `js/config.js` → `print`.
+**https://i-blazevicius.github.io/atlas-of-warmth/print.html** lays every hearth card out for printing: picture, main type, names, a small locator map of the type's area, form, period and ID (no stories or related terms). The cards are packed into columns of nearly equal length on the smallest paper (A4 to A0) that holds them all. If they need several sheets (always the largest paper allowed, portrait or landscape, whichever needs fewer), each sheet is filled as far as the chosen order allows; **Most compact** ignores the order across sheets and fits cards by height to use the fewest sheets. Use the bar at the top to pick the style version, order, paper, card width and filters, then **Print / save as PDF**: text, borders and maps come out as vectors. The starting settings are in `js/config.js` → `print`.
 
 The map and the print page share the code that reads the sheet and draws a card (`js/core.js`), so the printed cards always match the map.
 

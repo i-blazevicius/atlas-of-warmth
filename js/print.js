@@ -276,16 +276,42 @@ function sheetSizes() {
   });
 }
 
-// Smallest paper (and orientation) where everything fits on one sheet; else several sheets of the
-// largest allowed size.
+// Most compact: every column of every sheet is a bin of the sheet's height. Cards go in tallest first,
+// each into the column where it leaves the least room (a new sheet only when none has room).
+function binPack(items, cols, gap, avail) {
+  const columns = [];
+  for (const it of [...items].sort((a, b) => b.h - a.h)) {
+    let best = null;
+    for (const c of columns) {
+      const h = c.h + gap + it.h;
+      if (h <= avail && (!best || h > best.h + gap + it.h)) best = c;
+    }
+    if (best) { best.items.push(it); best.h += gap + it.h; } else columns.push({ items: [it], h: it.h });
+  }
+  const sheets = [];
+  for (let i = 0; i < columns.length; i += cols) sheets.push(columns.slice(i, i + cols));
+  return sheets;
+}
+
+// Smallest paper (and orientation) where everything fits on one sheet; else as few sheets as possible
+// of the largest allowed paper, in whichever orientation needs fewer.
 function layout(items) {
   const cw = P.cardWidth, g = P.gap, m = P.margin;
+  const compact = P.order === 'compact';
+  const colsOn = (sz) => Math.floor((sz.w - 2 * m + g) / (cw + g));
+  const availOn = (sz) => sz.h - 2 * m - P.header;
+  const sheet = (sz, columns) => {
+    columns.forEach((c) => c.items.sort((x, y) => x.rank - y.rank));
+    return { ...sz, cols: colsOn(sz), columns, used: Math.max(0, ...columns.map((c) => c.h)), avail: availOn(sz) };
+  };
+  // One sheet's cards: balanced columns; in compact mode the bin packing too, if balancing doesn't fit.
   const tryOn = (sz, list) => {
-    const cols = Math.floor((sz.w - 2 * m + g) / (cw + g));
+    const cols = colsOn(sz);
     if (cols < 1) return null;
-    const columns = pack(list, cols, g);
-    const used = Math.max(...columns.map((c) => c.h));
-    return { ...sz, cols, columns, used, avail: sz.h - 2 * m - P.header };
+    const r = sheet(sz, pack(list, cols, g));
+    if (r.used <= r.avail || !compact) return r;
+    const bins = binPack(list, cols, g, r.avail);
+    return bins.length === 1 ? sheet(sz, bins[0]) : r;
   };
   const fits = sheetSizes().map((sz) => tryOn(sz, items)).filter((r) => r && r.used <= r.avail);
   if (fits.length) {
@@ -294,19 +320,36 @@ function layout(items) {
     return [fits[0]];
   }
   const sizes = sheetSizes();
-  const big = sizes[sizes.length - 2]; // largest paper, portrait
-  const total = items.reduce((a, it) => a + it.h + g, 0);
-  const one = tryOn(big, items.slice(0, 1));
-  for (let n = Math.max(2, Math.ceil(total / (one.cols * one.avail))); n < 50; n++) {
-    // Split the cards (in order) into n groups of about equal height, and check each group fits.
-    const ordered = [...items].sort((a, b) => a.rank - b.rank);
-    const groups = Array.from({ length: n }, () => []);
-    let acc = 0;
-    for (const it of ordered) { groups[Math.min(n - 1, Math.floor((acc / total) * n))].push(it); acc += it.h + g; }
-    const sheets = groups.map((gr) => tryOn(big, gr));
-    if (sheets.every((s) => s.used <= s.avail)) return sheets;
+  const largest = sizes.slice(-2).filter((sz) => colsOn(sz) >= 1); // largest paper, portrait and landscape
+  const plans = largest.map((sz) => (compact ? compactSheets(sz) : orderedSheets(sz)));
+  // Fewest sheets; if equal, the smaller paper area (the same paper here, so portrait first).
+  plans.sort((a, b) => a.length - b.length || a[0].w * a[0].h - b[0].w * b[0].h);
+  return plans[0];
+
+  // Compact: bin packing, then each sheet's columns rebalanced where that still fits.
+  function compactSheets(sz) {
+    return binPack(items, colsOn(sz), g, availOn(sz)).map((columns) => {
+      const list = columns.flatMap((c) => c.items);
+      const balanced = sheet(sz, pack(list, colsOn(sz), g));
+      return balanced.used <= balanced.avail ? balanced : sheet(sz, columns);
+    });
   }
-  return [tryOn(big, items)];
+  // In order: each sheet takes as many of the next cards as fit (found by halving), then the next sheet.
+  function orderedSheets(sz) {
+    let rest = [...items].sort((a, b) => a.rank - b.rank);
+    const out = [];
+    while (rest.length) {
+      let lo = 1, hi = rest.length, best = tryOn(sz, rest.slice(0, 1));
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        const r = tryOn(sz, rest.slice(0, mid));
+        if (r.used <= r.avail) { lo = mid; best = r; } else hi = mid - 1;
+      }
+      out.push(best);   // always the layout of the first lo cards
+      rest = rest.slice(lo);
+    }
+    return out;
+  }
 }
 
 // ── Building the page ──────────────────────────────────────
@@ -319,6 +362,8 @@ function ordered(types) {
     'west-east': (a, b) => a.lon - b.lon,
     id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
   };
+  // Most compact: cards are placed by height; within each column they still follow the main types.
+  if (P.order === 'compact') return [...types].sort(by.main);
   if (P.order === 'random') {
     const r = rng(P.seed ?? 1);
     return types.map((t) => [r(), t]).sort((a, b) => a[0] - b[0]).map(([, t]) => t);
@@ -374,6 +419,7 @@ async function build() {
     sheets.append(s);
   });
   info = `${types.length} cards · ${result.length > 1 ? `${result.length} sheets of ` : ''}${result[0].name} ${result[0].orient} · ${result[0].cols} columns`;
+  if (result.some((r) => r.used > r.avail + 0.5)) info += ' · a card is taller than the sheet';
   $('p-info').textContent = info;
   fitPreview();
 }
