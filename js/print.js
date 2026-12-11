@@ -7,7 +7,7 @@ const { createCore } = await import(`./core.js${search}`);
 const Styles = await import(`./styles.js${search}`);
 
 const P = { ...{
-  style: null, cardWidth: 85, gap: 5, margin: 12, paper: 'auto', order: 'family',
+  style: null, cardWidth: 85, gap: 5, margin: 12, paper: 'auto', order: 'main',
   onlyImages: false, emptyImages: false, locator: true, title: 'Atlas of Warmth', header: 12,
 }, ...(CONFIG.print ?? {}) };
 // Address-bar overrides, e.g. print.html?paper=A2&order=random&images=only
@@ -15,6 +15,7 @@ const P = { ...{
   const q = new URLSearchParams(location.search);
   if (q.get('paper')) P.paper = q.get('paper');
   if (q.get('order')) P.order = q.get('order');
+  if (P.order === 'family') P.order = 'main';   // the old name of this order
   if (q.get('width')) P.cardWidth = Number(q.get('width'));
   if (q.get('images') === 'only') P.onlyImages = true;
   if (q.get('style')) P.style = q.get('style');
@@ -162,8 +163,8 @@ function areaBox(t, features) {
 }
 
 // ── Cards ──────────────────────────────────────────────────
-// The map's card, rearranged: picture, family, name; then the other names on the left with the
-// locator map on the right; then form, period, stories and ID as usual.
+// The map's card, rearranged: picture, main type, name; then the other names on the left with the
+// locator map on the right; then form, period and ID as usual (no stories or related terms).
 async function buildCard(t) {
   const el = document.createElement('article');
   el.className = 'pcard';
@@ -214,8 +215,8 @@ async function buildCard(t) {
   }
   row.append(names);
   after.after(row);
-  // Stories as plain text (no buttons on paper).
-  body.querySelectorAll('.stories button').forEach((b) => { const s = document.createElement('span'); s.textContent = b.textContent; b.replaceWith(s); });
+  // Stories and related terms are for the screen only.
+  body.querySelectorAll('.stories, .terms').forEach((x) => x.remove());
   return el;
 }
 
@@ -310,9 +311,11 @@ function layout(items) {
 
 // ── Building the page ──────────────────────────────────────
 function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
+const mainRank = (t) => { const i = state.mainTypes.indexOf(t.main); return i < 0 ? Infinity : i; };
 function ordered(types) {
   const by = {
-    family: (a, b) => a.family.localeCompare(b.family) || a.id.localeCompare(b.id),
+    // Main types in the Main types tab's order; hearths without one last.
+    main: (a, b) => mainRank(a) - mainRank(b) || a.id.localeCompare(b.id, undefined, { numeric: true }),
     'west-east': (a, b) => a.lon - b.lon,
     id: (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }),
   };
@@ -320,7 +323,7 @@ function ordered(types) {
     const r = rng(P.seed ?? 1);
     return types.map((t) => [r(), t]).sort((a, b) => a[0] - b[0]).map(([, t]) => t);
   }
-  return [...types].sort(by[P.order] ?? by.family);
+  return [...types].sort(by[P.order] ?? by.main);
 }
 
 let building = 0, info = '';

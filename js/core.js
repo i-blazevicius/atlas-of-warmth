@@ -9,9 +9,13 @@ export function createCore(CONFIG, V) {
     caseHeaders: [],
     countryBoxes: new Map(), // iso -> { a: [w,s,e,n], b: [w,s,e,n] } (b = longitudes 0..360)
     selected: null,
+    mainType: null,       // ID of the main type whose panel is open (map page)
     onlyStories: false,
     onlyImages: false,
     images: null,         // Set of type IDs that have an image (from data/images.json)
+    mainTypes: [],        // main types in the Main types tab's order: { id, name, description, types }
+    mainById: new Map(),
+    terms: new Map(),     // World terms: term ID -> { term, translit, language, refers }
     problems: [],         // things in the sheet the map could not use; shown under the hearth count
   };
   const problem = (text) => { if (!state.problems.includes(text)) state.problems.push(text); console.warn(text); };
@@ -72,7 +76,9 @@ export function createCore(CONFIG, V) {
       if (types.some((t) => t.id === id)) { problem(`${id}: this ID appears on more than one row; only the first is used`); continue; }
       types.push({
         id, lat, lon,
-        family: get(row, 'family'),
+        mainName: get(row, 'mainType'),
+        main: null,         // its main type, linked by name in linkMainTypes
+        termRefs: parseTermRefs(get(row, 'terms')),
         name: get(row, 'name'),
         translit: get(row, 'translit'),
         native: get(row, 'native'),
@@ -87,6 +93,67 @@ export function createCore(CONFIG, V) {
       });
     }
     return types;
+  }
+
+  // "Related terms" cell: one term per line, "L0084 nalepa"; lines ending in "(related)" or "(family)"
+  // are kept after the direct terms (direct, then related, then family; otherwise in the cell's order).
+  const TERM_ORDER = { direct: 0, related: 1, family: 2 };
+  function parseTermRefs(cell) {
+    const seen = new Set();
+    const refs = [];
+    for (const line of cell.split(/\n/)) {
+      const id = line.match(/\bL\d+\b/)?.[0];
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      const kind = /\(related\)\s*$/i.test(line) ? 'related' : /\(family\)\s*$/i.test(line) ? 'family' : 'direct';
+      const text = line.replace(id, '').replace(/\((related|family)\)\s*$/i, '').trim();
+      refs.push({ id, kind, text });
+    }
+    return refs.sort((a, b) => TERM_ORDER[a.kind] - TERM_ORDER[b.kind]);
+  }
+
+  // Main types tab: one row per main type, in the order they are listed in the panel.
+  function parseMainTypes({ rows, headers }) {
+    const c = resolveColumns(headers, CONFIG.mainTypeColumns);
+    for (const [k, v] of Object.entries(c)) if (!v) problem(`Main types tab: column "${CONFIG.mainTypeColumns[k]}" not found (was it renamed?)`);
+    const get = (row, key) => (c[key] ? String(row[c[key]] ?? '').trim() : '');
+    const list = [];
+    for (const row of rows) {
+      const name = get(row, 'name');
+      if (!name) continue;
+      const id = get(row, 'id') || name;
+      if (!get(row, 'id')) problem(`Main types tab: "${name}" has no ID, so it gets no address of its own`);
+      if (list.some((m) => m.id === id)) { problem(`Main types tab: the ID ${id} appears on more than one row; only the first is used`); continue; }
+      list.push({ id, name, description: get(row, 'description'), types: [] });
+    }
+    return list;
+  }
+
+  // Each hearth's main type, matched by name (upper/lower case and spaces at the ends ignored).
+  function linkMainTypes() {
+    const byName = new Map(state.mainTypes.map((m) => [m.name.toLowerCase(), m]));
+    const missing = [];
+    const unknown = new Map();
+    for (const t of state.types) {
+      if (!t.mainName) { missing.push(t.id); continue; }
+      const m = byName.get(t.mainName.toLowerCase());
+      if (m) { t.main = m; m.types.push(t); } else if (state.mainTypes.length) unknown.set(t.mainName, [...(unknown.get(t.mainName) ?? []), t.id]);
+    }
+    if (missing.length) problem(`No main type (TrueType column) for ${missing.join(', ')}`);
+    for (const [name, ids] of unknown) problem(`Main type "${name}" (${ids.join(', ')}) is not in the Main types tab`);
+  }
+
+  // World terms tab: the terms listed on the cards.
+  function parseTerms({ rows, headers }) {
+    const c = resolveColumns(headers, CONFIG.termColumns);
+    for (const k of ['id', 'term']) if (!c[k]) problem(`World terms tab: column "${CONFIG.termColumns[k]}" not found (was it renamed?)`);
+    const get = (row, key) => (c[key] ? String(row[c[key]] ?? '').trim() : '');
+    const map = new Map();
+    for (const row of rows) {
+      const id = get(row, 'id');
+      if (id) map.set(id, { term: get(row, 'term'), translit: get(row, 'translit'), language: get(row, 'language'), refers: get(row, 'refers') });
+    }
+    return map;
   }
 
   // Names tab: local names per type and place.
@@ -360,7 +427,7 @@ export function createCore(CONFIG, V) {
     const keep = old?.dataset.id === t.id ? old : null; // same type: keep its image, no reload
     body.innerHTML = `
       <figure class="type-image" data-id="${esc(t.id)}"></figure>
-      ${t.family ? `<p class="family">${esc(t.family)}</p>` : ''}
+      ${t.main || t.mainName ? `<p class="family">${esc(t.main?.name ?? t.mainName)}</p>` : ''}
       <h1 class="translit">${esc(shown.name)}</h1>
       ${showNative ? `<p class="native">${esc(shown.native)}</p>` : ''}
       ${shown.language ? `<p class="language">${esc(shown.language)}</p>` : ''}
@@ -371,9 +438,26 @@ export function createCore(CONFIG, V) {
         ${t.period ? `<dt>Period of use</dt><dd>${esc(t.period)}</dd>` : ''}
       </dl>
       ${t.cases.length ? `<section class="stories"><h2>Stories</h2><ul>${caseItems}</ul></section>` : ''}
+      ${termsHtml(t)}
       <p class="meta">${esc(t.id)} · ${latLon(t.lat, t.lon)}</p>`;
     if (keep) body.querySelector('.type-image').replaceWith(keep);
     else loadImage(t.id, body.querySelector('.type-image'));
+  }
+
+  // Related terms: the term only; a click opens its language / dialect and what it refers to below it.
+  function termsHtml(t) {
+    if (!t.termRefs.length) return '';
+    const items = t.termRefs.map(({ id, text }) => {
+      const w = state.terms.get(id);
+      const term = w?.term || text || id;
+      const lines = [
+        w?.translit && w.translit !== term ? `<p class="term-translit">${esc(w.translit)}</p>` : '',
+        w?.language ? `<p class="term-lang">${esc(w.language)}</p>` : '',
+        w?.refers ? `<p class="term-refers">${esc(w.refers)}</p>` : '',
+      ].join('') || `<p class="term-lang">${esc(id)}${w ? '' : ' — not found in World terms'}</p>`;
+      return `<li><details><summary>${esc(term)}</summary>${lines}</details></li>`;
+    }).join('');
+    return `<section class="terms"><h2>Related terms</h2><ul>${items}</ul></section>`;
   }
 
   function addCredit(id, figure) {
@@ -444,11 +528,15 @@ export function createCore(CONFIG, V) {
   // Load the sheet (types, names, stories) and the shapes needed to place and shade types.
   // Returns the country shapes.
   async function loadData() {
-    const [typesCSV, casesCSV, countries, namesCSV] = await Promise.all([
+    const optional = (key, tab, what) => (CONFIG.data[key] ? loadCSV(CONFIG.data[key], tab) : Promise.resolve(null))
+      .catch((err) => { problem(`${what} not loaded. ${err.code ?? ''} ${err.message}`); return null; });
+    const [typesCSV, casesCSV, countries, namesCSV, mainCSV, termsCSV] = await Promise.all([
       loadCSV(CONFIG.data.types, 'Types'),
       loadCSV(CONFIG.data.cases, 'Cases').catch((err) => { problem(`Stories not loaded. ${err.code ?? ''} ${err.message}`); return { rows: [], headers: [] }; }),
       fetch(CONFIG.data.countries).then((r) => r.json()).catch(() => { throw fail('E5', `Could not load the country shapes (${CONFIG.data.countries}). The file is missing from the site or the connection dropped.`); }),
-      (CONFIG.data.names ? loadCSV(CONFIG.data.names, 'Names') : Promise.resolve(null)).catch((err) => { problem(`Local names not loaded. ${err.code ?? ''} ${err.message}`); return null; }),
+      optional('names', 'Names', 'Local names'),
+      optional('mainTypes', 'Main types', 'Main types'),
+      optional('terms', 'World terms', 'Related terms'),
       fetch(CONFIG.data.labels).then((r) => r.json()).then((x) => { state.labels = x; }).catch(() => {}),
       fetch(CONFIG.data.credits, { cache: 'no-store' }).then((r) => r.json()).then((c) => { state.credits = c; }).catch(() => {}),
       fetch(CONFIG.data.borders).then((r) => r.json()).then((b) => { state.borders = b; }).catch(() => {}),
@@ -465,6 +553,16 @@ export function createCore(CONFIG, V) {
       state.countryShapes.get(f.properties.iso).push(f.geometry);
     }
     if (namesCSV) parseNames(namesCSV);
+    if (mainCSV) state.mainTypes = parseMainTypes(mainCSV);
+    state.mainById = new Map(state.mainTypes.map((m) => [m.id, m]));
+    linkMainTypes();
+    if (termsCSV) {
+      state.terms = parseTerms(termsCSV);
+      for (const t of state.types) {
+        const lost = t.termRefs.filter((r) => !state.terms.has(r.id)).map((r) => r.id);
+        if (lost.length) problem(`${t.id}: related term${lost.length > 1 ? 's' : ''} not found in the World terms tab: ${lost.join(', ')}`);
+      }
+    }
     computeCountryBoxes(countries);
     computeDotPositions();
     checkCodes();

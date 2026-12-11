@@ -15,6 +15,10 @@ export default {
     cases: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSisp-A30FUq5SYzZc99_S1lDcQU7IEPai58C95VTVTsYEZvuOvC-r0hoLQwF9Y3aenVgKruYcGKvf3/pub?gid=207720304&single=true&output=csv',
     // Names tab: local names per type and place.
     names: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSisp-A30FUq5SYzZc99_S1lDcQU7IEPai58C95VTVTsYEZvuOvC-r0hoLQwF9Y3aenVgKruYcGKvf3/pub?gid=777001&single=true&output=csv',
+    // Main types tab: ID, name and description of each main type (the "Main types" panel).
+    mainTypes: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSisp-A30FUq5SYzZc99_S1lDcQU7IEPai58C95VTVTsYEZvuOvC-r0hoLQwF9Y3aenVgKruYcGKvf3/pub?gid=1914055391&single=true&output=csv',
+    // World terms tab: the related terms listed on the cards (language and meaning shown on click).
+    terms: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSisp-A30FUq5SYzZc99_S1lDcQU7IEPai58C95VTVTsYEZvuOvC-r0hoLQwF9Y3aenVgKruYcGKvf3/pub?gid=555001&single=true&output=csv',
     countries: 'data/countries.geojson',
     labels: 'data/labels.json',        // a point inside every country and region, for placing name dots
     ocean: 'data/ocean.geojson',       // only drawn over the climate underlay, to keep coastlines crisp
@@ -31,7 +35,7 @@ export default {
   // A column that cannot be found is listed under the hearth count on the map.
   typeColumns: {
     id: 'Type ID',
-    family: 'Family',
+    mainType: 'TrueType',     // the hearth's main type, by its name in the Main types tab
     name: 'Type name',
     search: 'Search phrase',
     translit: 'Transliterated name',
@@ -44,6 +48,25 @@ export default {
     fringe: 'Fringe countries',
     cases: 'Linked cases',
     inferGaps: 'Infer gaps',  // write "no" to switch off inferred gap shading for a type
+    terms: 'Related terms',   // term IDs (L0084 …) from the World terms tab, one per line; lines ending
+                              // in "(related)" or "(family)" are listed after the direct ones
+  },
+
+  // Main types tab: listed in the "Main types" panel in this tab's order. Hearths are matched to a
+  // main type by name (the TrueType column above); the ID gives the address, e.g. …/#M04.
+  mainTypeColumns: {
+    id: 'Type ID',
+    name: 'Name',
+    description: 'Description',
+  },
+
+  // World terms tab: the related terms on the cards.
+  termColumns: {
+    id: 'Term ID',
+    term: 'Term',
+    translit: 'Transliteration',
+    language: 'Language / dialect',
+    refers: 'What it refers to',
   },
 
   // Names tab: one row per local name of a type. Each row gets its own dot on the map
@@ -117,7 +140,7 @@ export default {
     margin: 12,              // paper margin, mm
     header: 12,              // height of the title line at the top of each sheet, mm
     paper: 'auto',           // 'auto' (smallest of A4–A0 that fits) or 'A4' … 'A0'
-    order: 'family',         // 'family', 'west-east', 'id' or 'random'
+    order: 'main',           // 'main' (main type, in the Main types tab's order), 'west-east', 'id' or 'random'
     onlyImages: false,       // only types that have a picture
     emptyImages: false,      // show a grey frame where a picture is missing
     locator: true,           // small map of the type's area on each card

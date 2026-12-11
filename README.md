@@ -5,12 +5,12 @@ Live at **https://i-blazevicius.github.io/atlas-of-warmth/**
 
 ## Updating the data
 
-Edit the Google Sheet (Types, Names and Cases tabs), wait a few minutes for Google to refresh the
+Edit the Google Sheet (Types, Names, Cases, Main types and World terms tabs), wait a few minutes for Google to refresh the
 published CSV, then reload the map. Nothing in this repository needs to change.
 
 - Columns are found by their **header text**, never by their letter, so columns can be moved or added
   freely. Don't rename or duplicate the headers the map uses (listed in `js/config.js` → `typeColumns`,
-  `nameColumns`, `caseColumns`). If one can't be found, the map says so under the hearth count.
+  `nameColumns`, `caseColumns`, `mainTypeColumns`, `termColumns`). If one can't be found, the map says so under the hearth count.
 - A hearth appears on the map if it has a **Type ID** and numeric **Centre latitude / longitude**.
 - **Core / Fringe countries**: ISO3 codes separated by commas (`RUS, BLR`). Core ("widely used") is shaded solid,
   fringe ("less prevalent / likely") hatched.
@@ -26,6 +26,17 @@ published CSV, then reload the map. Nothing in this repository needs to change.
   filled in; otherwise at the type's centre point if that lies in the first "Shown in" area; otherwise inside that
   area. Clicking a country lists each hearth under its local name there; the card's heading follows the dot or list
   you came from, and the names row on the card switches between them. Types without Names rows work as before.
+- **Main types** (Main types tab: Type ID, Name, Description): listed in the **Main types** panel on the left,
+  in the tab's order, with how many hearths each has (only those the filters let through). A hearth belongs to a
+  main type through its **TrueType** column (Types tab), which must match the Name exactly (upper/lower case
+  aside); the main type's name also shows in red above the hearth's name on its card. Clicking a main type opens
+  a panel with its description and its hearths, and turns its dots red (clusters holding any get a red ring);
+  clicking a hearth there works like clicking its dot, and closing that hearth's card goes back to the main type.
+  Hearths with no main type, or one not in the tab, are listed under the hearth count.
+- **Related terms** (Types tab): term IDs from the World terms tab, one per line (`L0084 nalepa`). They are listed
+  on the card under the stories, direct terms first, then those marked `(related)` and `(family)`. Clicking a
+  term shows its transliteration, Language / dialect and What it refers to. IDs missing from World terms are
+  listed under the hearth count. Neither related terms nor stories are printed.
 - **Infer gaps** (Types tab): write `no` to stop a type's inferred gap shading.
 - **Stand-out types** (`standout` in `js/config.js`, now T000): never merged into clusters, drawn as a black dot.
 - Row order in the sheet doesn't matter; types are matched by ID.
@@ -42,7 +53,7 @@ published CSV, then reload the map. Nothing in this repository needs to change.
   Cases columns are listed below it, except those in `caseHiddenColumns` in `js/config.js`.
 - **Addresses**: every step has its own address, so Back and Forward move between them and any of them can be
   bookmarked or shared: `…/atlas-of-warmth/#T014` (a hearth's card), `#T014/W001` (with one of its stories
-  open), `#LTU` (a country's list).
+  open), `#LTU` (a country's list), `#M04` (a main type), `#M04/T014` (a hearth opened from it).
 
 ## When something goes wrong
 
@@ -125,7 +136,7 @@ commercially.
 
 ## Printing the cards
 
-**https://i-blazevicius.github.io/atlas-of-warmth/print.html** lays every hearth card out for printing: picture, names, a small locator map of the type's area, form, period, stories and ID. The cards are packed into columns of nearly equal length on the smallest paper (A4 to A0) that holds them all, or on several A0 sheets if needed. Use the bar at the top to pick the style version, order, paper, card width and filters, then **Print / save as PDF**: text, borders and maps come out as vectors. The starting settings are in `js/config.js` → `print`.
+**https://i-blazevicius.github.io/atlas-of-warmth/print.html** lays every hearth card out for printing: picture, main type, names, a small locator map of the type's area, form, period and ID (no stories or related terms). The cards are packed into columns of nearly equal length on the smallest paper (A4 to A0) that holds them all, or on several A0 sheets if needed. Use the bar at the top to pick the style version, order, paper, card width and filters, then **Print / save as PDF**: text, borders and maps come out as vectors. The starting settings are in `js/config.js` → `print`.
 
 The map and the print page share the code that reads the sheet and draws a card (`js/core.js`), so the printed cards always match the map.
 

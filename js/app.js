@@ -108,9 +108,12 @@ function showMessage(text, persist = false) {
   if (text && !persist) setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 4000);
 }
 
+// Hearths of the open main type are highlighted while no hearth's card is open (hl = 1).
+const highlighted = (t) => !!state.mainType && !state.selected && t.main?.id === state.mainType;
 function dotFeatures(t) {
+  const hl = highlighted(t) ? 1 : 0;
   return rawDots(t).map(([n, c]) => ({
-    type: 'Feature', properties: { id: t.id, n },
+    type: 'Feature', properties: { id: t.id, n, hl },
     geometry: { type: 'Point', coordinates: mapCoords(dotPositions.get(`${t.id}:${n}`) ?? c) },
   }));
 }
@@ -257,12 +260,17 @@ function setMapColours(c) {
   map.setPaintProperty('borders', 'line-color', T.border);
   for (const id of ['core-line', 'fringe-line']) map.setPaintProperty(id, 'line-color', T.coreLine);
   map.setPaintProperty('graticule', 'line-color', T.graticule);
-  map.setPaintProperty('points', 'circle-color', T.point);
+  pointColour();
   map.setPaintProperty('points', 'circle-stroke-color', T.pointStroke);
   map.setPaintProperty('country-selected', 'line-color', T.countryOutline);
   for (const id of ['core', 'region-core']) map.setPaintProperty(id, 'fill-color', T.core);
   map.updateImage('hatch', hatchImage(T.fringe, T.fringeOpacity));
 }
+
+// Dots: off-white, or the accent colour (from the style version's CSS) for the open main type's hearths.
+const accent = () => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#f52261';
+const pointPaint = () => ['case', ['==', ['get', 'hl'], 1], accent(), T.point];
+function pointColour() { if (map.getLayer('points')) map.setPaintProperty('points', 'circle-color', pointPaint()); }
 
 function addLayers(countries) {
   map.addImage('hatch', hatchImage(T.fringe, T.fringeOpacity), { pixelRatio: HATCH.ratio });
@@ -271,6 +279,7 @@ function addLayers(countries) {
   map.addSource('types', {
     type: 'geojson', data: featureCollection(),
     cluster: true, clusterRadius: V.clusterRadius, clusterMaxZoom: V.clusterMaxZoom,
+    clusterProperties: { hl: ['max', ['get', 'hl']] },   // 1 if the cluster holds a highlighted hearth
   });
   const none = ['in', ['get', 'iso'], ['literal', []]];
   map.addLayer({ id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-color': T.graticule, 'line-width': 0.6 } });
@@ -304,7 +313,7 @@ function addLayers(countries) {
   map.addLayer({
     id: 'points', type: 'circle', source: 'types', filter: ['!', ['has', 'point_count']],
     paint: {
-      'circle-color': T.point, 'circle-radius': T.pointRadius,
+      'circle-color': pointPaint(), 'circle-radius': T.pointRadius,
       'circle-stroke-color': T.pointStroke, 'circle-stroke-width': 1.5,
     },
   });
@@ -329,7 +338,7 @@ function updateClusters() {
     if (!marker) {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = 'cluster';
+      el.className = p.hl ? 'cluster hl' : 'cluster';
       el.textContent = p.point_count;
       el.style.setProperty('--size', `${Math.round(21 + Math.sqrt(p.point_count) * 4.4)}px`);
       el.setAttribute('aria-label', `${p.point_count} hearths, zoom in`);
@@ -405,13 +414,16 @@ function markDots(n) {
 }
 // Rebuild the clustered dots and the open type's dots (after the open type changes).
 function refreshDots() {
+  if (!map.getSource('types')) return;   // before the map has loaded
   resetClusters();
+  pointColour();
   map.getSource('types').setData(featureCollection());
+  document.querySelectorAll('#maintype-body [data-type]').forEach((b) => b.classList.toggle('on', b.dataset.type === state.selected));
   for (const m of [...selectedMarkers, ...standoutMarkers]) m.remove();
   standoutMarkers = standoutCollection().features.map((f) => {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = 'dot-standout';
+    el.className = highlighted(state.byId.get(f.properties.id)) ? 'dot-standout hl' : 'dot-standout';
     el.title = displayName(state.byId.get(f.properties.id), f.properties.n).name;
     el.addEventListener('click', (e) => { e.stopPropagation(); select(f.properties.id, { name: f.properties.n }); });
     return new maplibregl.Marker({ element: el, opacityWhenCovered: 0 }).setLngLat(f.geometry.coordinates).addTo(map);
@@ -452,6 +464,8 @@ async function select(id, { fly = true, name = null } = {}) {
   if (!type) return;
   // Clicking another dot (or name) of the type that is already open just switches names.
   if (state.selected === id && name !== null && name >= 0 && !$('panel').hidden) { switchName(name, { fly }); return; }
+  // A hearth of another main type closes the open main type's panel.
+  if (state.mainType && type.main?.id !== state.mainType) closeMain();
   state.selected = id;
   state.nameIndex = name ?? (type.names.length ? 0 : -1);
   state.country = null;
@@ -463,7 +477,7 @@ async function select(id, { fly = true, name = null } = {}) {
   map.getSource('regions').setData(state.regionsGeo);
   renderType(type, state.nameIndex);
   closeStory();
-  go(id);
+  go(hearthHash());
 
   const regions = [
     ...(await regionFeatures(regionsOf(type.core), 'core')),
@@ -486,7 +500,7 @@ function fitIfNeeded(bounds, boxes = [], dot = null) {
   const narrow = window.innerWidth < 760;
   const padding = narrow
     ? { top: 40, bottom: window.innerHeight * 0.62 + 20, left: 40, right: 40 }
-    : { top: 60, bottom: 60, left: 280, right: panel.width + 60 };
+    : { top: 60, bottom: 60, left: 280, right: panel.width + 60 + ($('maintype').hidden ? 0 : $('maintype').getBoundingClientRect().width + 10) };
   // Equal Earth: work with where things are drawn, not their real coordinates.
   if (eeOn) {
     const [w, s, e, n] = boxToMap([bounds[0][0], bounds[0][1], bounds[1][0], bounds[1][1]]);
@@ -510,23 +524,35 @@ function fitIfNeeded(bounds, boxes = [], dot = null) {
       y0: Math.min(...pts.map((p) => p.y)), y1: Math.max(...pts.map((p) => p.y)) };
   };
   const onScreen = (r) => r.x1 >= view.x0 && r.x0 <= view.x1 && r.y1 >= view.y0 && r.y0 <= view.y1;
+  // Move so the target lands in the middle of the space left between the panels, not of the whole
+  // screen. The globe ignores easeTo's offset, so the panels are given as padding for the move, and the
+  // padding is taken off again afterwards without moving the view.
+  const easeInView = (options) => {
+    map.easeTo({ ...options, padding, duration: 1000 });
+    map.once('moveend', () => {
+      map.jumpTo({ center: map.unproject([w / 2, h / 2]), padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    });
+  };
+  const middle = [(bounds[0][0] + bounds[1][0]) / 2, (bounds[0][1] + bounds[1][1]) / 2];
+  const toDot = () => easeInView({ center: [dot[0] + shift, dot[1]] });
   const cam = map.cameraForBounds(bounds, { padding });
   if (!cam) return;
   // No areas left to fit (e.g. only Russia): just make sure the dot is in view.
   if (!boxes.length) {
-    if (dot && !onScreen(screenRect([dot[0], dot[1], dot[0], dot[1]]))) map.easeTo({ center: [dot[0] + shift, dot[1]], duration: 1000 });
+    if (dot && !onScreen(screenRect([dot[0], dot[1], dot[0], dot[1]]))) toDot();
     return;
   }
   const allVisible = boxes.every((b) => onScreen(screenRect(b)));
 
   if (!allVisible) {
     if (cam.zoom < map.getZoom()) map.easeTo({ ...cam, duration: 1200 });
-    else map.easeTo({ center: cam.center, duration: 1000 });
+    // Keeping the zoom: centre the area in the space between the panels (cam.center only fits that at cam.zoom).
+    else easeInView({ center: middle });
     return;
   }
   // Areas in view but the dot is not (e.g. opened from a country list): just pan to the dot.
   if (dot && !onScreen(screenRect([dot[0], dot[1], dot[0], dot[1]]))) {
-    map.easeTo({ center: [dot[0] + shift, dot[1]], duration: 1000 });
+    toDot();
     return;
   }
   // Everything is (partly) in view: only act if the whole extent is very small on screen.
@@ -534,11 +560,13 @@ function fitIfNeeded(bounds, boxes = [], dot = null) {
   const size = Math.max(all.x1 - all.x0, all.y1 - all.y0, 1);
   if (size < V.smallArea) {
     const zoom = Math.min(map.getZoom() + Math.log2(V.smallAreaTarget / size), V.smallAreaMaxZoom, cam.zoom);
-    if (zoom > map.getZoom() + 0.2) map.easeTo({ center: cam.center, zoom, duration: 1000 });
+    if (zoom > map.getZoom() + 0.2) easeInView({ center: middle, zoom });
   }
 }
 
-function clearSelection() {
+// keepMain: leave the main type's panel open (closing a hearth opened from it goes back to it).
+function clearSelection({ keepMain = false } = {}) {
+  if (!keepMain && state.mainType) { state.mainType = null; $('maintype').hidden = true; markMainList(); }
   state.selected = null;
   state.country = null;
   const none = ['in', ['get', 'iso'], ['literal', []]];
@@ -566,7 +594,7 @@ function showList(items) {
   if (state.selected) clearSelection();
   $('panel-body').innerHTML = `<p class="list-title">${items.length} hearths in this spot</p>${typeItems(items)}`;
   $('panel').hidden = false;
-  go('');
+  go(state.mainType ?? '');
 }
 
 // Click on a country (or a region inside it): list the hearths found there that the filters let through.
@@ -595,6 +623,64 @@ function showCountry(iso, name) {
   $('panel-body').scrollTop = 0;
 }
 
+// ── Main types ─────────────────────────────────────────────
+// The Main types panel (left) lists them in the tab's order, with how many hearths each has
+// (only those the filters let through). Clicking one opens its own panel and highlights its dots.
+function renderMainList() {
+  const shown = new Set(visibleTypes());
+  $('mt-list').innerHTML = state.mainTypes.map((m) => {
+    const n = m.types.filter((t) => shown.has(t)).length;
+    return `<li><button type="button" data-main="${esc(m.id)}" class="${n ? '' : 'empty'}">${esc(m.name)} <span>(${n})</span></button></li>`;
+  }).join('');
+  markMainList();
+  $('main-types').hidden = !state.mainTypes.length;
+}
+function markMainList() {
+  document.querySelectorAll('#mt-list [data-main]').forEach((b) => b.classList.toggle('on', b.dataset.main === state.mainType));
+}
+function renderMain() {
+  const m = state.mainById.get(state.mainType);
+  if (!m) return;
+  const shown = new Set(visibleTypes());
+  const list = m.types.filter((t) => shown.has(t));
+  const hidden = m.types.length - list.length;
+  $('maintype-body').innerHTML = `
+    <h1 class="story-title">${esc(m.name)}</h1>
+    ${m.description ? `<p class="mt-desc">${esc(m.description)}</p>` : '<p class="mt-desc missing">No description yet.</p>'}
+    <p class="list-title">${list.length} hearth${list.length === 1 ? '' : 's'}</p>
+    ${typeItems(list.map((t) => [t, -1]))}
+    ${hidden ? `<p class="meta">${hidden} more hidden by the filters.</p>` : ''}`;
+  document.querySelectorAll('#maintype-body [data-type]').forEach((b) => b.classList.toggle('on', b.dataset.type === state.selected));
+}
+function openMain(id) {
+  if (!state.mainById.has(id)) return;
+  if (state.selected || state.country || !$('panel').hidden) clearSelection({ keepMain: true });
+  state.mainType = id;
+  renderMain();
+  closeStory();
+  $('maintype').hidden = false;
+  $('maintype-body').scrollTop = 0;
+  markMainList();
+  refreshDots();
+  go(id);
+}
+function closeMain() {
+  state.mainType = null;
+  $('maintype').hidden = true;
+  markMainList();
+  refreshDots();
+}
+// Address of the open hearth: #T014, or #M04/T014 when it was opened from a main type.
+const hearthHash = () => (state.mainType ? `${state.mainType}/` : '') + (state.selected ?? '');
+$('mt-toggle').addEventListener('click', () => {
+  const open = $('mt-body').hidden;
+  $('mt-body').hidden = !open;
+  $('mt-toggle').setAttribute('aria-expanded', open);
+  $('mt-toggle').querySelector('span').textContent = open ? '−' : '+';
+});
+// Folded at the start on phones, where it would cover most of the map.
+if (window.innerWidth < 760) $('mt-toggle').click();
+
 function openStory(cid) {
   const row = state.cases.get(cid);
   if (!row) return;
@@ -616,15 +702,20 @@ function openStory(cid) {
     ${author || fields ? `<dl class="fields">${author ? `<dt>Author</dt><dd>${esc(author)}</dd>` : ''}${fields}</dl>` : ''}
     <p class="meta">${esc(cid)}${Number.isFinite(lat) && Number.isFinite(lon) ? ` · ${latLon(lat, lon)}` : ''}</p>`;
   $('story').hidden = false;
+  $('maintype').hidden = true;   // the story takes the main type panel's place while it is open
   $('story-body').scrollTop = 0;
-  if (state.selected) go(`${state.selected}/${cid}`);
+  if (state.selected) go(`${hearthHash()}/${cid}`);
 }
-function closeStory() { $('story').hidden = true; }
+function closeStory() {
+  $('story').hidden = true;
+  if (state.mainType) $('maintype').hidden = false;
+}
 
 // ── Addresses and the Back button ──────────────────────────
 // Every step has its own address: #T014 (a hearth's card), #T014/W001 (with one of its stories open),
-// #LTU (a country's list); no address = nothing open. Each click adds a step to the browser's history,
-// so Back and Forward move between them, and any of these addresses can be bookmarked or shared.
+// #LTU (a country's list), #M04 (a main type), #M04/T014 (a hearth opened from it, #M04/T014/W001 with a
+// story); no address = nothing open. Each click adds a step to the browser's history, so Back and Forward
+// move between them, and any of these addresses can be bookmarked or shared.
 let restoring = false;    // true while the page follows Back/Forward (so no new steps are added)
 function go(hash) {
   if (restoring) return;
@@ -635,12 +726,19 @@ function go(hash) {
 const countryName = (iso) => state.countriesGeo?.features.find((f) => f.properties.iso === iso)?.properties.name;
 // Open whatever the address points to.
 function route() {
-  const [id, cid] = decodeURIComponent(location.hash.slice(1)).split('/');
+  const parts = decodeURIComponent(location.hash.slice(1)).split('/').filter(Boolean);
+  const m = state.mainById.has(parts[0]) ? parts.shift() : null;
+  const [id, cid] = parts;
   restoring = true;
   try {
+    if (m) { if (state.mainType !== m || $('maintype').hidden && $('story').hidden) openMain(m); }
+    else if (state.mainType) closeMain();
     if (state.byId.has(id)) {
       if (state.selected !== id || $('panel').hidden) select(id);
       if (state.cases.has(cid)) openStory(cid); else closeStory();
+    } else if (m) {
+      if (state.selected || state.country) clearSelection({ keepMain: true });
+      closeStory();
     } else if (countryName(id)) {
       showCountry(id, countryName(id));
     } else {
@@ -706,12 +804,20 @@ document.addEventListener('click', (e) => {
   if (t.dataset.case) openStory(t.dataset.case);
   if (t.dataset.type) select(t.dataset.type, { name: t.dataset.n !== undefined ? Number(t.dataset.n) : null });
   if (t.dataset.name !== undefined && state.selected) switchName(Number(t.dataset.name));
-  if (t.dataset.close === 'panel') { clearSelection(); go(''); }
-  if (t.dataset.close === 'story') { closeStory(); go(state.selected); }
+  if (t.dataset.main) openMain(t.dataset.main);
+  if (t.dataset.close === 'panel') closeCard();
+  if (t.dataset.close === 'story') { closeStory(); go(hearthHash()); }
+  if (t.dataset.close === 'maintype') { closeMain(); go(state.selected ?? ''); }
 });
+// Closing a hearth's card (or a country list) goes back to the main type it was opened from, if any.
+function closeCard() {
+  if (state.mainType) { clearSelection({ keepMain: true }); go(state.mainType); } else { clearSelection(); go(''); }
+}
 function refilter() {
   refreshDots();
   updateCount();
+  renderMainList();
+  if (state.mainType) { const y = $('maintype-body').scrollTop; renderMain(); $('maintype-body').scrollTop = y; }
 }
 $('filter-stories').addEventListener('change', (e) => { state.onlyStories = e.target.checked; refilter(); });
 // Filters on at the start (CONFIG.view.onlyImages / onlyStories).
@@ -729,6 +835,7 @@ async function loadImageList() {
       state.imageIndex = await r.json();
       state.images = new Set(Object.keys(state.imageIndex));
       updateCount();
+      renderMainList();
       return;
     }
   } catch { /* fall back to listing the folder on GitHub */ }
@@ -747,10 +854,13 @@ async function loadImageList() {
     $('filter-images').closest('label').title = 'Could not read the image list';
   }
   updateCount();
+  renderMainList();
 }
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  if (!$('story').hidden) { closeStory(); go(state.selected); } else { clearSelection(); go(''); }
+  if (!$('story').hidden) { closeStory(); go(hearthHash()); }
+  else if (state.mainType && (state.selected || state.country)) closeCard();
+  else { clearSelection(); go(''); }
 });
 
 // ── Start ──────────────────────────────────────────────────
@@ -773,6 +883,7 @@ async function start() {
   showMessage('');
   updateCount();
   showProblems();
+  renderMainList();
   await loadImageList(); // before the first dots, as 'Only types with images' may be on from the start
 
   await mapLoaded;

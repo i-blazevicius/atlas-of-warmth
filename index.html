@@ -13,7 +13,8 @@
 <body>
   <div id="map"></div>
 
-  <!-- Control panel -->
+  <!-- Left column: controls, Main types, and the style panel when it is on (they share the height) -->
+  <div class="left-column" id="left-column">
   <section id="controls" class="controls">
     <h1 class="title">Atlas of Warmth</h1>
     <p class="count" id="count">loading…</p>
@@ -54,10 +55,23 @@
     </div>
   </section>
 
+  <!-- Main types (the Main types tab of the sheet), with how many hearths each has -->
+  <section id="main-types" class="controls main-types">
+    <button type="button" class="sp-head" id="mt-toggle" aria-expanded="true">Main types <span>−</span></button>
+    <div class="mt-body" id="mt-body"><ul class="main-list" id="mt-list"></ul></div>
+  </section>
+  </div>
+
   <!-- Type info panel -->
   <aside id="panel" class="panel" hidden>
     <button type="button" class="close" data-close="panel" aria-label="Close">×</button>
     <div class="panel-body" id="panel-body"></div>
+  </aside>
+
+  <!-- Main type panel: description and its hearths -->
+  <aside id="maintype" class="panel story maintype" hidden>
+    <button type="button" class="close" data-close="maintype" aria-label="Close">×</button>
+    <div class="panel-body" id="maintype-body"></div>
   </aside>
 
   <!-- Story panel -->

@@ -176,15 +176,22 @@ export function initPanel({ CONFIG, lib, sha, current, setMapColours }) {
   const panel = document.createElement('section');
   panel.className = 'controls style-panel';
   panel.id = 'style-panel';
-  document.body.append(panel);
+  // In the left column on the map page (under the controls and the Main types panel; the column
+  // shares out the height), otherwise placed under the controls.
+  const column = document.getElementById('left-column');
   const controls = document.getElementById('controls');
-  const place = () => {
-    const r = controls.getBoundingClientRect();
-    panel.style.top = `${r.bottom + 10}px`;
-    panel.style.maxHeight = `${window.innerHeight - r.bottom - 26}px`;
-  };
-  new ResizeObserver(place).observe(controls);
-  window.addEventListener('resize', place);
+  let place = () => {};
+  if (column) column.append(panel);
+  else {
+    document.body.append(panel);
+    place = () => {
+      const r = controls.getBoundingClientRect();
+      panel.style.top = `${r.bottom + 10}px`;
+      panel.style.maxHeight = `${window.innerHeight - r.bottom - 26}px`;
+    };
+    new ResizeObserver(place).observe(controls);
+    window.addEventListener('resize', place);
+  }
 
   const remember = () => writeLocal({
     ...readLocal(),

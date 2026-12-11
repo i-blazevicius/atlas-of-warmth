@@ -88,6 +88,34 @@ button { font: inherit; color: inherit; }
 .swatch.core { background: var(--area); opacity: 0.85; }
 .swatch.fringe { background: repeating-linear-gradient(45deg, var(--hatch) 0 1.5px, transparent 1.5px 4px); }
 
+/* ── Left column: controls, Main types, style panel ───────────
+   The controls keep their height; Main types and the style panel share what is left and scroll. */
+.left-column {
+  position: absolute; top: 16px; left: 16px; bottom: 16px; z-index: 2; width: 230px;
+  display: flex; flex-direction: column; gap: 10px; pointer-events: none;
+}
+.left-column > * { pointer-events: auto; flex: none; }
+.left-column .controls { position: relative; top: auto; left: auto; width: auto; }
+.left-column .main-types { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.left-column .style-panel { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.mt-body { overflow-y: auto; padding: 0 16px 10px; }
+.mt-body[hidden] { display: none; }
+.main-list { list-style: none; margin: 0; padding: 0; }
+.main-list li + li { border-top: 1px solid var(--panel-line); }
+.main-list button {
+  width: 100%; text-align: left; background: none; border: 0; padding: 6px 0; cursor: pointer;
+  font-family: var(--font-body); font-weight: var(--weight-body); font-size: 12.5px; line-height: 1.3; color: var(--ink);
+}
+.main-list button span { color: var(--ink-faint); font-family: var(--font-ui); font-style: normal; font-size: 10.5px; }
+.main-list button:hover, .main-list button.on { color: var(--accent); }
+.main-list button.empty { color: var(--ink-faint); }
+
+/* Main type panel: beside the hearth's card, or in its place when no card is open */
+#panel[hidden] ~ .panel.maintype { right: 16px; }
+.mt-desc { font-size: var(--body-size); line-height: 1.5; white-space: pre-wrap; margin: 0 0 20px; }
+.mt-desc.missing { color: var(--ink-faint); font-family: var(--font-ui); font-style: normal; font-size: 11px; }
+.type-list button.on { color: var(--accent); }
+
 /* ── Style panel (stylePanel in js/config.js) ──────────────── */
 .style-panel { top: auto; overflow-y: auto; padding: 0; }
 .sp-head {
@@ -156,6 +184,9 @@ button { font: inherit; color: inherit; }
   border: 1.5px solid var(--dot-line);
   font-family: var(--font-ui); font-style: normal; font-size: 10px; font-weight: 500;
 }
+/* Clusters holding hearths of the open main type: accent ring, same fill and number */
+.cluster.hl { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.dot-standout.hl { border-color: var(--accent); }
 /* No transform/transition on .cluster itself: the map moves markers with transform, and a transition makes them lag. */
 
 /* ── The open type's dots ─────────────────────────────────
@@ -241,6 +272,24 @@ button { font: inherit; color: inherit; }
 }
 .stories button::after { content: ' →'; color: var(--accent); }
 .stories button:hover, .type-list button:hover { color: var(--accent); }
+/* Related terms: the term only; a click shows its language / dialect and meaning below */
+.terms { margin-top: 20px; }
+.terms h2 { font-family: var(--font-label); font-style: var(--style-label); font-weight: var(--label-weight); font-size: var(--label-size); text-transform: var(--label-case); letter-spacing: var(--label-tracking); color: var(--ink-faint); margin: 0 0 6px; }
+.terms ul { list-style: none; margin: 0; padding: 0; }
+.terms li { border-top: 1px solid var(--panel-line); }
+.terms summary {
+  list-style: none; cursor: pointer; padding: 6px 0;
+  font-family: var(--font-native); font-style: var(--style-body); font-size: calc(var(--body-size) - 1px); color: var(--ink);
+}
+.terms summary::-webkit-details-marker { display: none; }
+.terms summary::after { content: ' +'; color: var(--ink-faint); font-family: var(--font-ui); }
+.terms details[open] summary::after { content: ' −'; }
+.terms summary:hover { color: var(--accent); }
+.terms details p { margin: 0 0 4px; font-size: 12px; line-height: 1.4; }
+.terms details p:last-child { margin-bottom: 8px; }
+.term-translit { font-style: italic; color: var(--ink-dim); }
+.term-lang { font-family: var(--font-ui); font-style: normal; font-size: 10.5px !important; color: var(--ink-faint); }
+.term-refers { color: var(--ink-dim); }
 .stories .missing { color: var(--ink-faint); font-family: var(--font-ui); font-style: normal; font-size: 11px; padding: 8px 0; }
 .type-list small { display: block; font-family: var(--font-ui); font-style: normal; font-size: 10px; color: var(--ink-faint); }
 
@@ -280,7 +329,7 @@ button { font: inherit; color: inherit; }
 .maplibregl-ctrl-logo { display: none !important; }
 
 @media (max-width: 760px) {
-  .controls { width: auto; right: 16px; }
+  .left-column { width: auto; right: 16px; }
   .panel, .panel.story { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 62vh; }
 }
 
