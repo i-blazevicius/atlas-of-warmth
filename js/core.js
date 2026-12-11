@@ -444,18 +444,20 @@ export function createCore(CONFIG, V) {
     else loadImage(t.id, body.querySelector('.type-image'));
   }
 
-  // Related terms: the term only; a click opens its language / dialect and what it refers to below it.
+  // Related terms: the term only; a click opens its original script, language / dialect and meaning below it.
   function termsHtml(t) {
     if (!t.termRefs.length) return '';
     const items = t.termRefs.map(({ id, text }) => {
       const w = state.terms.get(id);
-      const term = w?.term || text || id;
+      // As with the hearths' names: the transliteration in the list, the original script when opened.
+      const original = w?.term || text || id;
+      const term = w?.translit || original;
       const lines = [
-        w?.translit && w.translit !== term ? `<p class="term-translit">${esc(w.translit)}</p>` : '',
+        term !== original ? `<p class="term-native">${esc(original)}</p>` : '',
         w?.language ? `<p class="term-lang">${esc(w.language)}</p>` : '',
         w?.refers ? `<p class="term-refers">${esc(w.refers)}</p>` : '',
       ].join('') || `<p class="term-lang">${esc(id)}${w ? '' : ' — not found in World terms'}</p>`;
-      return `<li><details><summary>${esc(term)}</summary>${lines}</details></li>`;
+      return `<li><details><summary><span>${esc(term)}</span></summary>${lines}</details></li>`;
     }).join('');
     return `<section class="terms"><h2>Related terms</h2><ul>${items}</ul></section>`;
   }

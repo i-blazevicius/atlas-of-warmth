@@ -34,8 +34,9 @@ published CSV, then reload the map. Nothing in this repository needs to change.
   clicking a hearth there works like clicking its dot, and closing that hearth's card goes back to the main type.
   Hearths with no main type, or one not in the tab, are listed under the hearth count.
 - **Related terms** (Types tab): term IDs from the World terms tab, one per line (`L0084 nalepa`). They are listed
-  on the card under the stories, direct terms first, then those marked `(related)` and `(family)`. Clicking a
-  term shows its transliteration, Language / dialect and What it refers to. IDs missing from World terms are
+  on the card under the stories, direct terms first, then those marked `(related)` and `(family)`. Each is listed by its
+  transliteration where there is one; clicking it shows the original script, Language / dialect and What it
+  refers to. IDs missing from World terms are
   listed under the hearth count. Neither related terms nor stories are printed.
 - **Infer gaps** (Types tab): write `no` to stop a type's inferred gap shading.
 - **Stand-out types** (`standout` in `js/config.js`, now T000): never merged into clusters, drawn as a black dot.

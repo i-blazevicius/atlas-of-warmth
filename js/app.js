@@ -500,7 +500,7 @@ function fitIfNeeded(bounds, boxes = [], dot = null) {
   const narrow = window.innerWidth < 760;
   const padding = narrow
     ? { top: 40, bottom: window.innerHeight * 0.62 + 20, left: 40, right: 40 }
-    : { top: 60, bottom: 60, left: 280, right: panel.width + 60 + ($('maintype').hidden ? 0 : $('maintype').getBoundingClientRect().width + 10) };
+    : { top: 60, bottom: 60, left: $('left-column').getBoundingClientRect().right + 34, right: panel.width + 60 + ($('maintype').hidden ? 0 : $('maintype').getBoundingClientRect().width + 10) };
   // Equal Earth: work with where things are drawn, not their real coordinates.
   if (eeOn) {
     const [w, s, e, n] = boxToMap([bounds[0][0], bounds[0][1], bounds[1][0], bounds[1][1]]);
