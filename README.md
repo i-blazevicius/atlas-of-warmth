@@ -29,7 +29,7 @@ published CSV, then reload the map. Nothing in this repository needs to change.
 - **Main types** (Main types tab: Type ID, Name, Description): listed in the **Main types** panel on the left,
   in the tab's order, with how many hearths each has (only those the filters let through). A hearth belongs to a
   main type through its **TrueType** column (Types tab), which must match the Name exactly (upper/lower case
-  aside); the main type's name also shows in red above the hearth's name on its card. Clicking a main type opens
+  aside); the main type's name also shows in red above the hearth's name on its card, and clicking it opens that main type. Clicking a main type opens
   a panel with its description and its hearths, and turns its dots red (clusters holding any get a red ring);
   clicking a hearth there works like clicking its dot, and closing that hearth's card goes back to the main type.
   Hearths with no main type, or one not in the tab, are listed under the hearth count.

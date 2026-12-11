@@ -247,6 +247,10 @@ button { font: inherit; color: inherit; }
 .type-image.empty { aspect-ratio: 4 / 3; display: grid; place-items: center; color: var(--ink-faint); font-family: var(--font-ui); font-style: normal; font-size: 11px; border-bottom: 1px solid var(--panel-line); }
 
 .family { font-family: var(--font-label); font-style: var(--style-label); font-size: var(--label-size); text-transform: var(--label-case); letter-spacing: var(--label-tracking); font-weight: var(--label-weight); color: var(--accent); margin: 0 0 8px; }
+/* The main type above the name opens its panel (looks like plain text until hovered) */
+.family button { all: unset; cursor: pointer; }
+.family button:hover { text-decoration: underline; text-underline-offset: 2px; }
+.family button:focus-visible { outline: 1px dotted var(--accent); outline-offset: 2px; }
 .translit { font-family: var(--font-display); font-style: var(--style-display); font-weight: var(--weight-display); font-size: var(--name-size); line-height: 1.1; letter-spacing: -0.01em; margin: 0; }
 .native { font-family: var(--font-native); font-style: var(--style-native); font-weight: var(--weight-native); font-size: var(--native-size); color: var(--ink-dim); margin: 4px 0 0; line-height: 1.2; }
 .language { font-family: var(--font-ui); font-style: normal; font-size: 11px; color: var(--ink-faint); margin: 6px 0 0; }

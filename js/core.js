@@ -427,7 +427,8 @@ export function createCore(CONFIG, V) {
     const keep = old?.dataset.id === t.id ? old : null; // same type: keep its image, no reload
     body.innerHTML = `
       <figure class="type-image" data-id="${esc(t.id)}"></figure>
-      ${t.main || t.mainName ? `<p class="family">${esc(t.main?.name ?? t.mainName)}</p>` : ''}
+      ${t.main ? `<p class="family"><button type="button" data-main="${esc(t.main.id)}" title="Show all ${esc(t.main.name.toLowerCase())}">${esc(t.main.name)}</button></p>`
+        : t.mainName ? `<p class="family">${esc(t.mainName)}</p>` : ''}
       <h1 class="translit">${esc(shown.name)}</h1>
       ${showNative ? `<p class="native">${esc(shown.native)}</p>` : ''}
       ${shown.language ? `<p class="language">${esc(shown.language)}</p>` : ''}
