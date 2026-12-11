@@ -18,7 +18,7 @@
   --panel-bg: rgba(20, 18, 16, 0.92);
   --panel-line: #3a342e;
   --panel-width: 380px;
-  --left-width: 310px;          /* the left column: controls, Main types, style panel */
+  --left-width: 380px;          /* the left column: controls, Main types, style panel */
   --radius: 2px;
 
   /* Fonts. These are the starting values; the style versions in data/styles.json override them
